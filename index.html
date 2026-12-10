@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090c24" />
+  <meta name="description" content="Tessera — place the tiles, complete the lines, watch them shatter." />
+  <title>Tessera</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232f5bea'/%3E%3Cpath d='M50 14 59 37 82 28 72 50 82 72 59 63 50 86 41 63 18 72 28 50 18 28 41 37Z' fill='%23f3ead7' fill-opacity='.85'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800;9..144,900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <!-- ═════════════ AUTH ═════════════ -->
+  <section class="screen" id="screen-auth" data-mode="signin">
+    <div class="auth-hero">
+      <div class="mosaic" id="mosaic" aria-hidden="true"></div>
+      <h1 class="logo">Tessera</h1>
+      <p class="tagline">Place the tiles. Complete a line. Watch it <em>shatter.</em></p>
+      <ul class="hero-points">
+        <li><span>01</span>Drag pieces onto an 8×8 board</li>
+        <li><span>02</span>Fill rows or columns to clear them</li>
+        <li><span>03</span>Chain clears for combo multipliers</li>
+      </ul>
+    </div>
+
+    <div class="auth-card">
+      <!-- Sign in / Sign up -->
+      <div id="auth-main">
+        <div class="tabs" role="tablist">
+          <span class="tab-ink" aria-hidden="true"></span>
+          <button type="button" role="tab" data-tab="signin">Sign in</button>
+          <button type="button" role="tab" data-tab="signup">Create account</button>
+        </div>
+
+        <form id="form-auth" novalidate>
+          <label class="field" data-only="signup">
+            <span>Username</span>
+            <input name="username" autocomplete="nickname" maxlength="16" spellcheck="false" placeholder="3–16 letters, numbers, _" />
+            <em class="hint" id="uname-hint"></em>
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <div class="pw">
+              <input name="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+              <button type="button" class="pw-eye" aria-label="Show password">Show</button>
+            </div>
+            <div class="meter" data-only="signup" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <em class="hint" id="pw-hint" data-only="signup"></em>
+          </label>
+
+          <p class="form-msg" id="auth-msg" role="alert"></p>
+
+          <button class="btn primary" type="submit" id="auth-submit"><span>Sign in</span></button>
+          <button type="button" class="link" id="forgot" data-only="signin">Forgot password?</button>
+        </form>
+
+        <div class="divider"><span>or</span></div>
+        <button type="button" class="btn ghost" id="guest">Play as guest</button>
+      </div>
+
+      <!-- Set a new password (after clicking the email reset link) -->
+      <form id="form-reset" hidden novalidate>
+        <h2 class="card-title">Set a new password</h2>
+        <label class="field">
+          <span>New password</span>
+          <input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required />
+        </label>
+        <p class="form-msg" id="reset-msg" role="alert"></p>
+        <button class="btn primary" type="submit"><span>Save password</span></button>
+      </form>
+
+      <p class="fineprint">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 14-4-4 1.4-1.4 2.6 2.6 5.6-5.6L18 9l-7 7Z"/></svg>
+        Encrypted over TLS · passwords hashed with bcrypt by Supabase Auth
+      </p>
+      <p class="config-warn" id="config-warn" hidden>
+        Supabase isn’t connected yet. Add your keys in <code>js/config.js</code> and serve over http(s).
+        Guest mode works right now.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═════════════ GAME ═════════════ -->
+  <section class="screen" id="screen-game">
+    <header class="hud">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="player" id="player">Guest</span>
+      </div>
+      <div class="score-wrap">
+        <div class="score" id="score" aria-live="polite">0</div>
+        <div class="best">Best <b id="best">0</b></div>
+      </div>
+      <div class="hud-actions">
+        <button class="icon" id="btn-lb" aria-label="Leaderboard">
+          <svg viewBox="0 0 24 24"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Zm10 1h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3m5 2v4m-4 4h8m-6-4h4l1 4H9l1-4Z"/></svg>
+        </button>
+        <button class="icon" id="btn-sound" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" class="on"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5-1.5a6 6 0 0 1 0 9M19 5a9.5 9.5 0 0 1 0 14"/></svg>
+          <svg viewBox="0 0 24 24" class="off"><path d="M4 9v6h4l5 4V5L8 9H4Zm12 1 5 5m0-5-5 5"/></svg>
+        </button>
+        <div class="menu-wrap">
+          <button class="icon" id="btn-menu" aria-label="Menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/></svg>
+          </button>
+          <div class="menu" id="menu" role="menu">
+            <button role="menuitem" id="m-new">New game</button>
+            <button role="menuitem" id="m-auth">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="combo" id="combo" aria-live="polite">
+      <span class="combo-label">Combo <b id="combo-x">×1.5</b></span>
+      <span class="pips"><i></i><i></i><i></i></span>
+    </div>
+
+    <div class="board-wrap" id="board-wrap">
+      <div class="board-inner">
+        <canvas id="board" aria-label="Game board"></canvas>
+        <div id="popups" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="tray" id="tray">
+      <div class="slot" data-i="0"><canvas></canvas></div>
+      <div class="slot" data-i="1"><canvas></canvas></div>
+      <div class="slot" data-i="2"><canvas></canvas></div>
+    </div>
+    <p class="hint-first" id="hint-first">Drag a piece onto the board</p>
+  </section>
+
+  <!-- ═════════════ LEADERBOARD ═════════════ -->
+  <aside class="sheet" id="sheet-lb" aria-hidden="true">
+    <div class="sheet-scrim" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-label="Leaderboard">
+      <header class="sheet-head">
+        <h2>Leaderboard</h2>
+        <button class="icon" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="seg" id="lb-tabs">
+        <span class="seg-ink" aria-hidden="true"></span>
+        <button data-p="day">Today</button>
+        <button data-p="week">This week</button>
+        <button data-p="all">All time</button>
+      </div>
+      <ol class="lb-list" id="lb-list"></ol>
+      <p class="lb-empty" id="lb-empty" hidden></p>
+    </div>
+  </aside>
+
+  <!-- ═════════════ GAME OVER ═════════════ -->
+  <div class="modal" id="modal-over" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-labelledby="over-title">
+      <p class="eyebrow" id="over-title">No moves left</p>
+      <div class="final" id="final">0</div>
+      <div class="newbest" id="newbest" hidden>★ New personal best</div>
+      <dl class="stats">
+        <div><dt>Lines</dt><dd id="st-lines">0</dd></div>
+        <div><dt>Moves</dt><dd id="st-moves">0</dd></div>
+        <div><dt>Rank</dt><dd id="st-rank">—</dd></div>
+      </dl>
+      <p class="save-status" id="save-status"></p>
+      <div class="row">
+        <button class="btn primary" id="again"><span>Play again</span></button>
+        <button class="btn ghost" id="over-lb">Leaderboard</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <!-- supabase-js v2 (UMD build → global `supabase`) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/pieces.js"></script>
+  <script src="js/backend.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
